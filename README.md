@@ -91,6 +91,24 @@ npm run typecheck:all    # both of the above
 > [!NOTE]
 > The native compiler is used only for type checking (`--noEmit`); the site is still built by `astro build` (Vite/esbuild). The classic `typescript` package stays on v6 until `typescript-eslint` and `@astrojs/check` support the native API (~TS 7.1); a Dependabot `ignore` in `.github/dependabot.yml` holds the classic `typescript@7` bump until then.
 
+## GitHub Copilot Workshop
+
+This repository includes a 90–120 minute customer-facing hands-on workshop: **"From Human-in-the-Loop to Verified, Agent-Driven Outcomes"**.
+
+- **Agenda & 6-Practice Mapping:** [`workshop/agenda.md`](workshop/agenda.md)
+- **Customer Prerequisites:** [`workshop/prereq-checklist.md`](workshop/prereq-checklist.md)
+- **Hands-On Labs (Labs 1–6):** [`workshop/labs/`](workshop/labs/)
+- **Facilitator Notes & Demo Fallbacks:** [`workshop/facilitator-notes.md`](workshop/facilitator-notes.md)
+- **Official GitHub Sources:** [`workshop/sources.md`](workshop/sources.md)
+- **Interactive Copilot App Canvas:** `.github/extensions/workshop-guide/` — once trusted in the GitHub Copilot app, ask Copilot to *"Open the Workshop Guide canvas"* for step-by-step lab tracking, template repo onboarding, copyable prompts/commands, and live "Validate it worked" checks.
+- **Verified Copilot Hooks:** `.github/hooks/guard-secrets.json` (`preToolUse`, active) and `.github/hooks/verify-on-edit.json` (`postToolUse`, enabled in Lab 3).
+- **Workshop Helper CLI & Catch-Up:**
+  ```powershell
+  node workshop/scripts/workshop.mjs seed-lab1   # or seed-lab2, seed-lab3
+  node workshop/scripts/workshop.mjs catchup lab-03
+  pwsh ./workshop/scripts/publish-catchup-branches.ps1  # optional: create catchup/lab-01..06 git branches
+  ```
+
 ## License 
 
 This project is licensed under the terms of the MIT open source license. Please refer to the [LICENSE](./LICENSE) for the full terms.

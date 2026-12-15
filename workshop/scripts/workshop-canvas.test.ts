@@ -10,7 +10,10 @@ import {
   loadState,
   saveState,
 } from "../../.github/extensions/workshop-guide/state-store.mjs";
-import { runLabValidation } from "../../.github/extensions/workshop-guide/validators.mjs";
+import {
+  resolveNodeBinary,
+  runLabValidation,
+} from "../../.github/extensions/workshop-guide/validators.mjs";
 
 const REPO_ROOT = process.cwd();
 const EXT_DIR = path.join(REPO_ROOT, ".github", "extensions", "workshop-guide");
@@ -75,6 +78,15 @@ describe("workshop-guide canvas extension", () => {
     expect((reloaded.completedSteps as Record<string, boolean>)["setup-1"]).toBe(true);
   });
 
+  it("resolves node binary when hosted inside a non-node executable", () => {
+    expect(resolveNodeBinary("C:\\Program Files\\nodejs\\node.exe")).toBe(
+      "C:\\Program Files\\nodejs\\node.exe",
+    );
+    expect(resolveNodeBinary("/usr/local/bin/node")).toBe("/usr/local/bin/node");
+    expect(resolveNodeBinary("C:\\Users\\demo\\AppData\\Local\\copilot\\copilot.exe")).toBe("node");
+    expect(resolveNodeBinary("/usr/local/bin/copilot")).toBe("node");
+  });
+
   it("validates onboarding, lab-01, and lab-02 checks against the repository", () => {
     const lab1 = runLabValidation("lab-01", REPO_ROOT, createDefaultState());
     expect(lab1.passed).toBe(true);
@@ -82,6 +94,7 @@ describe("workshop-guide canvas extension", () => {
     const lab2 = runLabValidation("lab-02", REPO_ROOT, createDefaultState());
     expect(lab2.passed).toBe(true);
     expect(lab2.checks.every((c) => c.passed)).toBe(true);
+    expect(lab2.checks[1]?.detail).toContain("guard-secrets preToolUse hook");
   });
 
   it("renders Microsoft + GitHub Copilot branding and Copilot app theme tokens", () => {

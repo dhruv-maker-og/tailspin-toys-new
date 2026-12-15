@@ -20,10 +20,15 @@ function parseNodeVersion() {
   return { major: Number(match[1]), minor: Number(match[2]) };
 }
 
+export function resolveNodeBinary(execPath = process.execPath) {
+  const base = path.basename(execPath || "");
+  return /^node(\.exe)?$/i.test(base) ? execPath : "node";
+}
+
 function runGuardHook(cwd, payload) {
   const scriptPath = path.join(cwd, ".github", "hooks", "scripts", "guard-secrets.mjs");
   try {
-    const stdout = execFileSync(process.execPath, [scriptPath], {
+    const stdout = execFileSync(resolveNodeBinary(), [scriptPath], {
       cwd,
       input: JSON.stringify(payload),
       encoding: "utf8",
@@ -254,7 +259,7 @@ function validateLab03(cwd) {
     if (existsSync(vitestBin)) {
       try {
         execFileSync(
-          process.execPath,
+          resolveNodeBinary(),
           [vitestBin, "run", "--no-color", "src/lib/ratings-summary.test.ts"],
           { cwd, encoding: "utf8", timeout: 15000 },
         );

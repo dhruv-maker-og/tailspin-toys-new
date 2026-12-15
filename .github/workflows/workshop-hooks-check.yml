@@ -1,0 +1,46 @@
+name: "Workshop hooks check"
+
+# Validate Copilot hook configurations and hook unit tests on PRs and pushes to main
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/hooks/**"
+      - "workshop/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/hooks/**"
+      - "workshop/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Verify .github/hooks/*.json syntax and run Vitest tests for guard-secrets and verify-on-edit
+  hooks-validation:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "lts/*"
+          cache: "npm"
+          cache-dependency-path: "./package-lock.json"
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Run workshop hook unit tests
+        run: npx vitest run workshop/scripts/hooks.test.ts
+
+      - name: Lint hook scripts
+        run: npx eslint .github/hooks/scripts/ workshop/scripts/

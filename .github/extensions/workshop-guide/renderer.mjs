@@ -168,7 +168,7 @@ export function renderWorkshopHtml() {
       outline-offset: 1px;
     }
 
-    .tab-btn[aria-selected="true"] {
+    .tab-btn[aria-pressed="true"] {
       background: var(--accent-muted);
       border-color: var(--accent);
       font-weight: 600;
@@ -525,22 +525,37 @@ export function renderWorkshopHtml() {
       </div>
     </header>
 
-    <nav class="tabs-bar" id="tabs-bar" role="tablist" aria-label="Workshop labs"></nav>
-    <main class="main-content" id="main-content" role="tabpanel"></main>
+    <nav class="tabs-bar" id="tabs-bar" aria-label="Workshop labs"></nav>
+    <div id="canvas-error" role="alert" style="padding: 0 18px; color: var(--danger)"></div>
+    <main class="main-content" id="main-content"></main>
   </div>
 
   <script>
     let workshopData = null;
     let state = null;
     let validatingLab = null;
+    let workingDirectory = "";
+    let currentTab = null;
+    let currentStep = 0;
 
     async function api(path, options = {}) {
-      const res = await fetch(path, {
-        headers: { "Content-Type": "application/json" },
-        ...options,
-      });
-      if (!res.ok) throw new Error("Request failed: " + res.status);
-      return res.json();
+      try {
+        const res = await fetch(path, {
+          headers: { "Content-Type": "application/json" },
+          ...options,
+        });
+        if (!res.ok) {
+          const response = await res.json();
+          throw new Error(response.error || "Request failed: " + res.status);
+        }
+        const result = await res.json();
+        document.getElementById("canvas-error").textContent = "";
+        return result;
+      } catch (error) {
+        document.getElementById("canvas-error").textContent =
+          "Canvas request failed: " + error.message + ". Retry or follow workshop/agenda.md.";
+        throw error;
+      }
     }
 
     async function copyText(text, btn) {
@@ -554,14 +569,15 @@ export function renderWorkshopHtml() {
           ta.style.opacity = "0";
           document.body.appendChild(ta);
           ta.select();
-          document.execCommand("copy");
+          const copied = document.execCommand("copy");
           document.body.removeChild(ta);
+          if (!copied) throw new Error("Copy was rejected");
         }
         const prev = btn.textContent;
         btn.textContent = "Copied!";
         setTimeout(() => { btn.textContent = prev; }, 1400);
       } catch {
-        btn.textContent = "Copy failed";
+        btn.textContent = "Copy failed; select text";
       }
     }
 
@@ -605,9 +621,9 @@ export function renderWorkshopHtml() {
           "button",
           {
             class: "tab-btn",
-            role: "tab",
+            id: "tab-" + tab.id,
             type: "button",
-            "aria-selected": state.activeTab === tab.id ? "true" : "false",
+            "aria-pressed": state.activeTab === tab.id ? "true" : "false",
             onclick: async () => {
               state = await api("/api/tab", {
                 method: "POST",
@@ -632,59 +648,6 @@ export function renderWorkshopHtml() {
       return el("div", { class: "snippet-box" }, [
         el("div", { class: "snippet-bar" }, [el("span", { text: label }), copyBtn]),
         el("pre", { class: "snippet-pre", text: content }),
-      ]);
-    }
-
-    function renderScorecard() {
-      const sc = state.fusionScorecard || {};
-      const fields = [
-        ["standardPassed", "Standard — First-try pass? (Yes/No)"],
-        ["highPassed", "High/Max — First-try pass? (Yes/No)"],
-        ["standardEdges", "Standard — Edge cases handled"],
-        ["highEdges", "High/Max — Edge cases handled"],
-        ["standardTime", "Standard — Time / turns"],
-        ["highTime", "High/Max — Time / turns"],
-        ["standardCredits", "Standard — AI credits used"],
-        ["highCredits", "High/Max — AI credits used"],
-      ];
-
-      const grid = el("div", { class: "scorecard-grid" });
-      for (const [key, label] of fields) {
-        const input = el("input", {
-          type: "text",
-          value: sc[key] || "",
-          placeholder: "Enter observation...",
-          onchange: async (e) => {
-            state = await api("/api/scorecard", {
-              method: "POST",
-              body: JSON.stringify({ [key]: e.target.value }),
-            });
-          },
-        });
-        grid.appendChild(el("div", { class: "field-group" }, [el("label", { text: label }), input]));
-      }
-
-      const notes = el("textarea", {
-        rows: 2,
-        placeholder: "Key takeaway: when would your team use Standard vs High/Max?",
-        onchange: async (e) => {
-          state = await api("/api/scorecard", {
-            method: "POST",
-            body: JSON.stringify({ notes: e.target.value }),
-          });
-        },
-      });
-      notes.value = sc.notes || "";
-
-      return el("section", { class: "panel-section" }, [
-        el("div", { class: "panel-header" }, [
-          el("h3", { class: "panel-title", text: "Fusion Comparison Scorecard (Saved Locally)" }),
-        ]),
-        grid,
-        el("div", { class: "field-group", style: "margin-top:10px" }, [
-          el("label", { text: "Team Takeaway Notes" }),
-          notes,
-        ]),
       ]);
     }
 
@@ -747,6 +710,11 @@ export function renderWorkshopHtml() {
       const main = document.getElementById("main-content");
       main.replaceChildren();
       const tab = workshopData.tabs.find((t) => t.id === state.activeTab) || workshopData.tabs[0];
+      if (currentTab !== tab.id) {
+        currentTab = tab.id;
+        const firstIncomplete = tab.steps.findIndex((step) => !state.completedSteps[step.id]);
+        currentStep = firstIncomplete < 0 ? 0 : firstIncomplete;
+      }
 
       const header = el("div", { class: "lab-header" }, [
         el("div", {}, [
@@ -757,9 +725,17 @@ export function renderWorkshopHtml() {
           ]),
           el("h2", { class: "lab-title", text: tab.title }),
           el("p", { class: "lab-objective", text: tab.objective }),
+          el("p", { class: "step-detail", text: "Canvas workspace: " + workingDirectory + ". Reopen the guide in the session whose workspace you want to check." }),
         ]),
       ]);
       main.appendChild(header);
+
+      const tabIndex = workshopData.tabs.findIndex((item) => item.id === tab.id);
+      const previousIncomplete = workshopData.tabs.slice(0, tabIndex)
+        .some((item) => item.steps.some((step) => !state.completedSteps[step.id]));
+      if (previousIncomplete) {
+        main.appendChild(el("div", { class: "callout", text: "Earlier steps in this workspace have not all been confirmed. Check prerequisites before continuing; switching worktrees starts separate progress." }));
+      }
 
       if (tab.fallbackNote) {
         main.appendChild(
@@ -771,7 +747,7 @@ export function renderWorkshopHtml() {
       }
 
       const stepsList = el("div", { class: "steps-list" });
-      for (const step of tab.steps || []) {
+      for (const step of (tab.steps || []).slice(currentStep, currentStep + 1)) {
         const checked = Boolean(state.completedSteps[step.id]);
         const checkbox = el("input", {
           class: "step-checkbox",
@@ -788,7 +764,8 @@ export function renderWorkshopHtml() {
         checkbox.checked = checked;
 
         const bodyChildren = [
-          el("label", { class: "step-title", for: "chk-" + step.id, text: step.title }),
+          el("label", { class: "step-title", for: "chk-" + step.id, text: "Step " + (currentStep + 1) + " of " + tab.steps.length + ": " + step.title }),
+          el("p", { class: "step-detail", text: "Where: " + step.where }),
           el("p", { class: "step-detail", text: step.detail }),
         ];
         if (step.command) {
@@ -797,6 +774,9 @@ export function renderWorkshopHtml() {
         if (step.prompt) {
           bodyChildren.push(renderSnippet(step.promptLabel || "Copilot Prompt", step.prompt));
         }
+        bodyChildren.push(el("p", { class: "step-detail", text: "Expected: " + step.expected }));
+        bodyChildren.push(el("p", { class: "step-detail", text: "Next: " + step.next }));
+        bodyChildren.push(el("p", { class: "step-detail", text: "Checkbox = participant confirmation, not automated verification." }));
 
         stepsList.appendChild(
           el("article", { class: "step-card" + (checked ? " completed" : "") }, [
@@ -805,10 +785,28 @@ export function renderWorkshopHtml() {
         );
       }
       main.appendChild(stepsList);
-
-      if (tab.hasScorecard) {
-        main.appendChild(renderScorecard());
+      const stepNav = el("div", { class: "footer-bar" });
+      if (currentStep > 0) {
+        stepNav.appendChild(el("button", {
+          class: "btn", type: "button", text: "Previous step",
+          onclick: () => {
+            currentStep--;
+            render();
+            document.getElementById("chk-" + tab.steps[currentStep].id)?.focus();
+          },
+        }));
       }
+      if (currentStep < tab.steps.length - 1) {
+        stepNav.appendChild(el("button", {
+          class: "btn primary", type: "button", text: "Next step",
+          onclick: () => {
+            currentStep++;
+            render();
+            document.getElementById("chk-" + tab.steps[currentStep].id)?.focus();
+          },
+        }));
+      }
+      main.appendChild(stepNav);
 
       const valPanel = renderValidationPanel(tab);
       if (valPanel) main.appendChild(valPanel);
@@ -896,7 +894,9 @@ export function renderWorkshopHtml() {
         type: "button",
         text: "Reset progress",
         onclick: async () => {
+          if (!window.confirm("Reset progress for this workspace? This does not undo files.")) return;
           state = await api("/api/reset", { method: "POST" });
+          currentTab = null;
           render();
         },
       });
@@ -911,21 +911,34 @@ export function renderWorkshopHtml() {
 
     function render() {
       if (!workshopData || !state) return;
+      const focusedId = document.activeElement?.id;
       document.getElementById("workshop-title").textContent = workshopData.meta.title;
       document.getElementById("workshop-sub").textContent = workshopData.meta.subtitle;
       document.getElementById("duration-pill").textContent = workshopData.meta.duration;
       renderProgress();
       renderTabs();
       renderMain();
+      if (focusedId) document.getElementById(focusedId)?.focus();
     }
 
     async function init() {
       const payload = await api("/api/bootstrap");
       workshopData = payload.workshop;
       state = payload.state;
+      workingDirectory = payload.workingDirectory;
       render();
 
       const es = new EventSource("/events");
+      es.onopen = () => {
+        const errorBanner = document.getElementById("canvas-error");
+        if (errorBanner.textContent.startsWith("Live updates disconnected.")) {
+          errorBanner.textContent = "";
+        }
+      };
+      es.onerror = () => {
+        document.getElementById("canvas-error").textContent =
+          "Live updates disconnected. Retry by reopening the canvas; workshop/agenda.md is the fallback.";
+      };
       es.onmessage = (event) => {
         try {
           const next = JSON.parse(event.data);
@@ -939,7 +952,7 @@ export function renderWorkshopHtml() {
       };
     }
 
-    init();
+    init().catch(() => {});
   </script>
 </body>
 </html>`;

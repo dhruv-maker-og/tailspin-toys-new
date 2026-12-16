@@ -29,6 +29,11 @@ function seedLab1() {
 
 function seedLab2() {
   const envPath = resolve(REPO_ROOT, ".env");
+  if (existsSync(envPath)) {
+    console.error(`Refusing to overwrite existing ${envPath}. Use a clean workshop worktree.`);
+    process.exitCode = 1;
+    return;
+  }
   writeFileSync(
     envPath,
     [
@@ -37,18 +42,23 @@ function seedLab2() {
       "WORKSHOP_STRIPE_KEY=sk_test_dummy_workshop_placeholder_only",
       "",
     ].join("\n"),
-    "utf8",
+    { encoding: "utf8", flag: "wx" },
   );
-  console.log("Lab 2 seeded: created local gitignored .env dummy file for preToolUse testing.");
+  console.log(`Lab 2 seeded: created a dummy .env in ${REPO_ROOT}. Confirm Git ignores it before proceeding.`);
 }
 
 function seedLab3() {
   const templatePath = resolve(REPO_ROOT, "workshop", "exercises", "lab-03-seeded-failing-test.ts");
   const targetPath = resolve(REPO_ROOT, "src", "lib", "ratings-summary.test.ts");
+  if (existsSync(targetPath)) {
+    console.error(`Refusing to overwrite existing ${targetPath}. Use a clean workshop worktree.`);
+    process.exitCode = 1;
+    return;
+  }
   const content = readFileSync(templatePath, "utf8")
     .replace(/\/\/ @ts-expect-error[^\n]*\n/, "")
     .replace("../../src/lib/ratings", "./ratings");
-  writeFileSync(targetPath, content, "utf8");
+  writeFileSync(targetPath, content, { encoding: "utf8", flag: "wx" });
   console.log("Lab 3 seeded: created failing test at src/lib/ratings-summary.test.ts.");
   console.log("Run `npx vitest run src/lib/ratings-summary.test.ts` to confirm the failing baseline.");
 }

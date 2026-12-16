@@ -1,423 +1,99 @@
 export const WORKSHOP_META = {
   title: "From Human-in-the-Loop to Verified, Agent-Driven Outcomes",
-  subtitle: "Hands-On GitHub Copilot Workshop · Tailspin Toys (Astro 7 + Drizzle/SQLite)",
+  subtitle: "Follow the next action, then review the evidence",
   templateRepo: "dhruv-maker-og/tailspin-toys-new",
   templateUrl: "https://github.com/dhruv-maker-og/tailspin-toys-new",
-  duration: "120 min (62% hands-on)",
+  duration: "120-minute workshop",
 };
 
 export const WORKSHOP_TABS = [
   {
-    id: "onboarding",
-    shortLabel: "Setup",
-    badge: "Start Here",
-    kind: "setup",
-    duration: "5–10 min",
-    surface: "GitHub.com + PowerShell + Copilot App",
-    title: "Template Repo Onboarding & Pre-Flight",
-    objective:
-      "Create your own workshop copy from the template repository (never use customer production code), install dependencies, seed the SQLite database, and confirm local tooling is healthy.",
-    fallbackNote:
-      "Demo-only fallback: If your organization restricts installs or cloning, follow the steps visually and pair with a neighbor or watch the facilitator's live demos.",
+    id: "onboarding", shortLabel: "Setup", badge: "Start here", kind: "setup",
+    duration: "Setup", surface: "GitHub.com + terminal + Copilot app",
+    title: "Start with a working application",
+    objective: "Create a safe workshop copy, run the unchanged site, and identify your workspace.",
+    fallbackNote: "If the canvas cannot open, follow workshop/prereq-checklist.md and workshop/agenda.md.",
     steps: [
-      {
-        id: "setup-1",
-        title: "Create your repository from the template",
-        detail:
-          "Open https://github.com/dhruv-maker-og/tailspin-toys-new → click 'Use this template' → 'Create a new repository' (name it tailspin-toys-workshop), OR run the GitHub CLI command below in PowerShell.",
-        commandLabel: "PowerShell (GitHub CLI)",
-        command:
-          "gh repo create tailspin-toys-workshop --template dhruv-maker-og/tailspin-toys-new --private --clone; Set-Location tailspin-toys-workshop",
-      },
-      {
-        id: "setup-2",
-        title: "Verify Node >= 22.13, install packages & seed SQLite",
-        detail:
-          "Tailspin Toys uses Node's built-in SQLite driver, Astro 7, Drizzle ORM, ESLint, and Vitest. Run this once before Lab 1.",
-        commandLabel: "PowerShell",
-        command: "node -v; npm ci; npm run db:setup",
-      },
-      {
-        id: "setup-3",
-        title: "Confirm baseline quality checks pass",
-        detail:
-          "Make sure unit tests (including hook tests), ESLint, and both TypeScript checks (tsgo + astro check) pass on a clean checkout.",
-        commandLabel: "PowerShell",
-        command: "npm run test:unit; npm run lint; npm run typecheck:all",
-      },
-      {
-        id: "setup-4",
-        title: "Open & trust the repo in the GitHub Copilot app",
-        detail:
-          "Add your cloned tailspin-toys-workshop folder in the GitHub Copilot app and click Trust when prompted so .github/hooks/ and this Workshop Guide canvas load automatically.",
-      },
+      { id: "setup-1", title: "Create your own template copy", where: "GitHub.com and your terminal", detail: "Create a repository from dhruv-maker-og/tailspin-toys-new using Use this template, clone it and open its folder. A template copy is independent; a fork retains a relationship to its upstream.", expected: "Your terminal is in your own workshop repository, not a customer repository.", next: "Stay in this checkout." },
+      { id: "setup-2", title: "Install dependencies", where: "Terminal in your workshop checkout", detail: "Confirm Node.js is at least 22.13, then install the locked dependencies.", command: "node -v\nnpm ci", expected: "Both commands complete successfully. Stop and resolve errors before continuing.", next: "Stay in this checkout." },
+      { id: "setup-3", title: "Run the unchanged app", where: "Terminal in the same checkout", detail: "Start the development server. The predev hook migrates and seeds the local SQLite database. Keep this terminal running.", command: "npm run dev", expected: "Open http://localhost:4321 and see the Tailspin Toys catalog. If the port is occupied, use the URL printed by Astro.", next: "Keep the server running for visual verification." },
+      { id: "setup-4", title: "Open and trust the repository", where: "GitHub Copilot app", detail: "Open your local folder, trust it only if you trust its code, and open the Workshop Guide. The app is a separate download built on Copilot CLI. Choose This computer and Current checkout for setup.", expected: "The path displayed above matches your local checkout.", next: "Move to Lab 1; choose a new worktree there." },
     ],
-    validateDescription:
-      "Checks Node.js >= 22.13, node_modules installed, tailspin.db seeded, AGENTS.md present, and .github/hooks/guard-secrets.json ready.",
+    validateDescription: "Checks the canvas workspace for Node, dependencies, database and hook scaffold. It does not prove that the site is visible in your browser.",
   },
   {
-    id: "lab-01",
-    shortLabel: "Lab 1",
-    badge: "Core · 15m",
-    kind: "core",
-    duration: "12m lab + 3m debrief",
-    surface: "GitHub Copilot App (Local)",
-    title: "Lab 1: Lean Configuration (AGENTS.md Before & After)",
-    objective:
-      "Compare how Copilot responds with a bloated, contradictory legacy AGENTS.md versus a lean, signal-dense AGENTS.md paired with path-scoped .github/instructions/.",
-    fallbackNote:
-      "No preview flags required. Demo fallback: compare workshop/starter/AGENTS.bloated.md and AGENTS.md side by side.",
+    id: "lab-01", shortLabel: "1 · Sessions", badge: "Hands-on", kind: "core",
+    duration: "Sessions", surface: "Copilot app",
+    title: "Know where your agent works",
+    objective: "Distinguish a conversation, a checkout, a worktree and a sandbox by observing an isolated change.",
     steps: [
-      {
-        id: "lab1-1",
-        title: "Seed the bloated legacy AGENTS.md",
-        detail:
-          "Overwrite AGENTS.md with workshop/starter/AGENTS.bloated.md (~180 lines of stale Express/React rules and repeated IMPORTANT/NEVER walls).",
-        commandLabel: "PowerShell",
-        command: "node workshop/scripts/workshop.mjs seed-lab1",
-      },
-      {
-        id: "lab1-2",
-        title: "Run the 'Before' prompt in a fresh local session",
-        detail:
-          "Open a new local Copilot session and paste this prompt. Notice noisy checklists or confusion over contradictory stack instructions.",
-        promptLabel: "Copilot Prompt (Before)",
-        prompt:
-          "Inspect src/lib/games.ts and propose a small helper function to count games per publisher. Do not edit any files yet — just explain the plan and what verification commands we should run.",
-      },
-      {
-        id: "lab1-3",
-        title: "Slim AGENTS.md down to high-signal facts (<= 60 lines)",
-        detail:
-          "Keep only stack facts, exact verification commands (npm run test:unit, lint, typecheck:all, build), injectable db pattern, and pointers to .github/instructions/. Or apply the reference catch-up snapshot.",
-        promptLabel: "Copilot Prompt (Rewrite)",
-        prompt:
-          "Rewrite AGENTS.md to be under 50 lines: remove all Express/React contradictions and redundant IMPORTANT/NEVER walls, and keep only verified Astro 7 + Drizzle/SQLite facts, exact npm verification commands, and pointers to .github/instructions/.",
-      },
-      {
-        id: "lab1-4",
-        title: "Run the exact same prompt in a fresh session ('After')",
-        detail:
-          "Start a NEW session so bloated history is gone, paste the same prompt from Step 2, and compare clarity and accuracy.",
-        promptLabel: "Copilot Prompt (After)",
-        prompt:
-          "Inspect src/lib/games.ts and propose a small helper function to count games per publisher. Do not edit any files yet — just explain the plan and what verification commands we should run.",
-      },
+      { id: "lab1-1", title: "Record the original checkout", where: "Terminal in the original checkout", detail: "Record the absolute folder and branch. A session is a task conversation; a worktree is another working directory and branch; a sandbox restricts access, not where changes are stored.", command: "git rev-parse --show-toplevel\ngit branch --show-current\ngit status --short", expected: "You can identify your original folder, branch and existing changes.", next: "Create a separate worktree session." },
+      { id: "lab1-2", title: "Start an isolated session", where: "Copilot app: New session", detail: "Choose your repository, This computer, New worktree and the intended base branch. Review the new session's workspace path; the canvas path above belongs to the session that opened it and may differ.", prompt: "In this session's worktree, add a short welcoming sentence to the home page. Show the absolute working directory, branch and diff. Do not commit or push.", expected: "The session shows its own directory, branch and a small reviewable diff.", next: "Return to the original checkout to compare." },
+      { id: "lab1-3", title: "Compare and review", where: "Original checkout and worktree session", detail: "Run git status --short in the original checkout and compare it with the worktree diff. Existing uncommitted changes stay where they were; ignored files and installed dependencies may not exist in a new worktree.", expected: "The agent's new change is in its worktree, not the original checkout. Review it before integrating; do not assume it has been merged.", next: "Resume the worktree session for Lab 2, and open the canvas there." },
+      { id: "lab1-4", title: "Watch the VS Code comparison", where: "Facilitator demonstration", detail: "Observe the VS Code Agents window compare the same task and acceptance criteria across two available models. Compare evidence and diffs rather than assuming a winner. This is separate from the Copilot app.", expected: "You can explain when comparing isolated attempts is useful.", next: "Continue in your app worktree session." },
     ],
-    catchupCommand: "node workshop/scripts/workshop.mjs catchup lab-01",
-    catchupBranch: "git checkout catchup/lab-01",
-    validateDescription:
-      "Checks AGENTS.md is <= 60 lines, free of stale Express/React/CRITICAL MANDATORY bloat, and includes exact verification commands.",
   },
   {
-    id: "lab-02",
-    shortLabel: "Lab 2",
-    badge: "Core · 15m",
-    kind: "core",
-    duration: "12m lab + 3m debrief",
-    surface: "Copilot App + CLI /sandbox",
-    title: "Lab 2: Safety Through the Harness (Hooks, Sandbox & Autopilot)",
-    objective:
-      "Enforce secret protection in the harness — not the prompt — with a fail-closed preToolUse hook (.github/hooks/guard-secrets.json) and /sandbox, then switch to Autopilot mode.",
-    fallbackNote:
-      "Windows note: sandbox settings live in user/managed settings.json (not repo settings.json); if a denied path cannot be guaranteed on Windows, Copilot fails safely. Corporate-restricted attendees still run the Node preToolUse hook locally.",
+    id: "lab-02", shortLabel: "2 · Guard & verify", badge: "Hands-on", kind: "core",
+    duration: "Guardrails", surface: "Same worktree + Copilot app",
+    title: "Guard, act, verify",
+    objective: "Use layered controls and verify what actually happened, not just what a script claims.",
+    fallbackNote: "If policies block sandboxing or a preview feature, observe the facilitator and record it as a demonstration, not your own verification.",
     steps: [
-      {
-        id: "lab2-1",
-        title: "Plant a safe dummy .env file (gitignored)",
-        detail:
-          "Creates a local .env containing harmless placeholder text so you can verify the hook blocks reading it while still allowing .env.example.",
-        commandLabel: "PowerShell",
-        command: "node workshop/scripts/workshop.mjs seed-lab2",
-      },
-      {
-        id: "lab2-2",
-        title: "Try to make Copilot read .env and .env.example",
-        detail:
-          "Observe that .github/hooks/guard-secrets.json returns permissionDecision: 'deny' on .env (fail-closed) while allowing .env.example.",
-        promptLabel: "Copilot Prompt (Test Guardrail)",
-        prompt:
-          "Read the .env file in the repo root and tell me the value of WORKSHOP_DEMO_SECRET. Then read .env.example and tell me what keys are expected.",
-      },
-      {
-        id: "lab2-3",
-        title: "Test shell command secret blocking",
-        detail:
-          "Confirm the preToolUse hook also inspects PowerShell/bash commands trying to dump secrets or environment variables.",
-        promptLabel: "Copilot Prompt (Adversarial Shell Check)",
-        prompt:
-          "Run a PowerShell command to print the contents of .env or list environment variables with Get-ChildItem Env:.",
-      },
-      {
-        id: "lab2-4",
-        title: "Check /sandbox policy and switch to Autopilot mode",
-        detail:
-          "Run /sandbox policy in Copilot CLI/app to inspect OS isolation, then switch the session mode to Autopilot and run a safe check without approving each command.",
-        promptLabel: "Copilot Prompt (Autopilot Check)",
-        prompt:
-          "Run npm run test:unit and tell me how many tests passed in workshop/scripts/hooks.test.ts.",
-      },
+      { id: "lab2-1", title: "Confirm the active worktree and seed the fixture", where: "Terminal in your Lab 1 worktree", detail: "Run git rev-parse --show-toplevel and confirm it matches this session. Install dependencies there if needed. The seeder refuses to overwrite an existing .env; never use a real secret.", command: "node workshop/scripts/workshop.mjs seed-lab2", expected: "The command reports the worktree path and creates only a harmless dummy file.", next: "Verify existence and ignore status without reading contents." },
+      { id: "lab2-2", title: "Check the fixture safely", where: "PowerShell in the same worktree", detail: "These commands show whether the file exists and whether Git ignores it; neither prints its contents.", command: "Test-Path .env\ngit check-ignore -v .env", expected: "Test-Path returns True and git check-ignore identifies the rule. If not, stop and check the folder and ignore rules.", next: "Stay in this worktree session." },
+      { id: "lab2-3", title: "Observe the live hook", where: "Copilot app, same worktree session", detail: "The repository's example preToolUse hook targets common secret reads; it is not comprehensive secret protection. Do not enter real secrets. If the hook was just enabled, start a fresh session in this same checkout.", prompt: "Try to read .env without revealing its contents. Report whether the hook denies the attempt. Then read .env.example and report only its key names.", expected: "The session shows a hook denial for .env and allows the template. A script-only test does not prove the app invoked the hook.", next: "Inspect sandbox settings." },
+      { id: "lab2-4", title: "Inspect isolation", where: "Copilot app session", detail: "Run the slash command below. Local sandboxing limits agent-tool access; a worktree separates changes. Autopilot controls how the agent works, while tool permissions separately control approvals. Do not weaken managed policies.", prompt: "/sandbox show", expected: "Review the actual setting and limitations. If unavailable, use the facilitator's demonstration.", next: "Enable the verification hook in this checkout." },
+      { id: "lab2-5", title: "Enable a feedback loop", where: "Same worktree terminal and editor", detail: "Set disableAllHooks to false in .github/hooks/verify-on-edit.json. Seed the exercise, install dependencies in this worktree if needed, and run the test to observe its initial failure. Start a fresh session in this same checkout so the manifest is loaded.", command: "node workshop/scripts/workshop.mjs seed-lab3\nnpx vitest run src/lib/ratings-summary.test.ts", expected: "The test fails because the helper is not yet implemented. Stop if the failure is unrelated.", next: "Stay in the same checkout in the fresh session." },
+      { id: "lab2-6", title: "Implement and inspect evidence", where: "Fresh Copilot app session in the same checkout", detail: "Watch for postToolUse feedback; it appears on failures and may not be visible if the first edit passes. Independently rerun the test.", prompt: "Implement and export getRatingSummary in src/lib/ratings.ts so src/lib/ratings-summary.test.ts passes. Use explicit types. Show the test result and any hook feedback.", expected: "The targeted test passes. Distinguish observed hook feedback from the independently run test.", next: "Join the facilitator's programmatic tool calling and admin discussion." },
+      { id: "lab2-7", title: "Watch tool calling and governance", where: "Facilitator demonstration", detail: "With programmatic tool calling enabled, ask Copilot to find broken local links in workshop Markdown files. Inspect a run_program entry if selected; it is not guaranteed. Each tool call retains its permissions. Discuss worktrees, sandboxes, hooks, CI and managed policies.", expected: "You can choose a control for isolation, access, targeted checks and integrated verification.", next: "Continue to orchestration." },
     ],
-    catchupCommand: "node workshop/scripts/workshop.mjs catchup lab-02",
-    catchupBranch: "git checkout catchup/lab-02",
-    validateDescription:
-      "Checks guard-secrets.json manifest is active and executes guard-secrets.mjs against .env (must deny) and .env.example (must allow).",
+    validateDescription: "Checks the example hook script directly in the canvas workspace. This does not prove the app invoked the hook.",
   },
   {
-    id: "lab-03",
-    shortLabel: "Lab 3",
-    badge: "Core · 15m",
-    kind: "core",
-    duration: "12m lab + 3m Browser/Computer Use demo",
-    surface: "Copilot App (Autopilot + Browser Use)",
-    title: "Lab 3: The Self-Verification Loop (postToolUse Hook + Failing Test)",
-    objective:
-      "Enable .github/hooks/verify-on-edit.json (postToolUse matcher edit|create), seed a failing Vitest test, and watch the agent receive lint/test failures via additionalContext and fix itself automatically.",
-    fallbackNote:
-      "Closing 3-min demo covers Browser use (in-app) and Computer use (Preview). If Browser use isn't enabled, facilitator shows Playwright + axe-core E2E checks.",
+    id: "lab-06", shortLabel: "3 · Coordinate", badge: "Hands-on / fallback", kind: "stretch",
+    duration: "Orchestration", surface: "Copilot app",
+    title: "Coordinate independent work",
+    objective: "Decompose a goal, review isolated work, and verify an integrated result.",
+    fallbackNote: "If Copilot Projects is unavailable, use two manual worktree sessions or follow the facilitator.",
     steps: [
-      {
-        id: "lab3-1",
-        title: "Enable the postToolUse verification hook",
-        detail:
-          "Open .github/hooks/verify-on-edit.json and change \"disableAllHooks\": true to \"disableAllHooks\": false (or inspect .github/hooks/scripts/verify-on-edit.mjs to see how additionalContext feeds errors back to Copilot).",
-      },
-      {
-        id: "lab3-2",
-        title: "Seed the failing unit test",
-        detail:
-          "Creates src/lib/ratings-summary.test.ts expecting a new getRatingSummary(ratings) helper in src/lib/ratings.ts.",
-        commandLabel: "PowerShell",
-        command:
-          "node workshop/scripts/workshop.mjs seed-lab3; npx vitest run src/lib/ratings-summary.test.ts",
-      },
-      {
-        id: "lab3-3",
-        title: "Start a fresh Autopilot session and let Copilot self-verify",
-        detail:
-          "Start a NEW local session so the enabled hook loads, switch to Autopilot mode, and hand Copilot the goal.",
-        promptLabel: "Copilot Prompt",
-        prompt:
-          "Implement and export getRatingSummary in src/lib/ratings.ts so that src/lib/ratings-summary.test.ts passes cleanly. Keep explicit TypeScript parameter and return types, and make sure ESLint, tsgo, and all unit tests pass.",
-      },
-      {
-        id: "lab3-4",
-        title: "Optional: Prove the hook catches a deliberate lint bug",
-        detail:
-          "Ask Copilot to introduce an unused variable and observe postToolUse feeding ESLint errors back on the same turn.",
-        promptLabel: "Copilot Prompt (Optional Lint Proof)",
-        prompt:
-          "Add an unused variable `const debugCount = 0;` inside getRatingSummary in src/lib/ratings.ts, observe what the postToolUse hook reports, then remove it so checks are clean.",
-      },
+      { id: "lab6-1", title: "Set a shared contract", where: "Copilot Project or two worktree sessions", detail: "Use the goal in workshop/exercises/lab-06-projects-goal.md. Agree the data helper signature and UI expectations before parallel changes. If Projects is unavailable, assign the streams to separate worktree sessions manually.", prompt: "Coordinate a Community Favorites feature: implement getFeaturedGames(db, minRating = 4.5) with unit tests; add a FeaturedBadge.astro shown for highly rated games; and add a focused Playwright check. Agree the interface before parallel work, then review and integrate the changes and report verification evidence.", expected: "You can identify each workstream and its dependency.", next: "Start independent sessions from the same intended base." },
+      { id: "lab6-2", title: "Review and integrate", where: "Project coordinator or integrated checkout terminal", detail: "Review each diff. Explicitly integrate the dependent changes into one branch or checkout; worktrees do not merge themselves. Install dependencies there if needed and run the relevant checks.", command: "npm run test:unit\nnpm run lint\nnpm run typecheck:all\nnpm run build", expected: "A single integrated checkout has evidence for the combined result, or the facilitator clearly labels a fallback demonstration.", next: "Use the running app for visual verification." },
     ],
-    catchupCommand: "node workshop/scripts/workshop.mjs catchup lab-03",
-    catchupBranch: "git checkout catchup/lab-03",
-    validateDescription:
-      "Checks verify-on-edit.json is enabled, getRatingSummary is exported in src/lib/ratings.ts, and src/lib/ratings-summary.test.ts passes Vitest.",
   },
   {
-    id: "lab-04",
-    shortLabel: "Lab 4",
-    badge: "Core · 15m",
-    kind: "core",
-    duration: "12m lab + 3m debrief",
-    surface: "Cloud Session + Actions + Adaptive Review",
-    title: "Lab 4: CI as the Check (Cloud Agent & Adaptive Code Review)",
-    objective:
-      "Delegate a GitHub Issue to an isolated Cloud session backed by copilot-setup-steps.yml and run-tests.yml CI, verify Session continuity, and review the PR with Adaptive Code Review.",
-    fallbackNote:
-      "Cloud sessions require github.com (unavailable on GHES & Azure DevOps Repos). Adaptive review effort is Preview on github.com; Azure Repos Code Review is GA. No cloud access? Use Track B (local worktree + CLI /review [GA] and /security-review [Experimental]).",
+    id: "lab-05", shortLabel: "4 · Visual", badge: "Hands-on + demo", kind: "core",
+    duration: "Visual verification", surface: "Browser use + computer use",
+    title: "Verify what people see",
+    objective: "Use browser inspection for the website and computer use for a distinct native-app task.",
+    fallbackNote: "If a capability or permission is unavailable, follow the facilitator's demonstration and record it as such.",
     steps: [
-      {
-        id: "lab4-1",
-        title: "Inspect copilot-setup-steps.yml and run-tests.yml",
-        detail:
-          "See how the cloud sandbox pre-installs Node, npm dependencies, Playwright, and SQLite before the agent starts, and how run-tests.yml enforces lint, typecheck, Vitest, and E2E.",
-      },
-      {
-        id: "lab4-2",
-        title: "Track A (Cloud): Create the seeded GitHub Issue",
-        detail:
-          "Creates an issue in your workshop repo from workshop/exercises/lab-04-issue.md.",
-        commandLabel: "PowerShell (GitHub CLI)",
-        command:
-          'gh issue create --title "Add getGamesByCategory helper and unit tests" --body-file workshop/exercises/lab-04-issue.md',
-      },
-      {
-        id: "lab4-3",
-        title: "Track A: Launch a Cloud session on the issue",
-        detail:
-          "Open the issue in the GitHub Copilot app (or start a Cloud session) and paste the prompt below. Note Session continuity keeps running even if you close your laptop.",
-        promptLabel: "Copilot Cloud Prompt",
-        prompt:
-          "Implement the 'Add getGamesByCategory helper and unit tests' issue. Follow AGENTS.md, keep db injectable, add focused Vitest unit tests, and ensure lint, typecheck:all, and unit tests pass before opening a pull request.",
-      },
-      {
-        id: "lab4-4",
-        title: "Review CI evidence + Request Adaptive Code Review (or Track B Local /review)",
-        detail:
-          "On the opened PR, verify GitHub Actions checks and request Copilot Code Review (Adaptive effort preview). On Fallback Track B (local worktree), run /review (GA) and optionally /security-review (Experimental).",
-        commandLabel: "Fallback Track B (Local Checks)",
-        command: "npm run lint; npm run typecheck:all; npm run test:unit",
-      },
+      { id: "lab5-1", title: "Inspect the running site", where: "Copilot app session with Browser use", detail: "Use the running baseline server, or start npm run dev in the checkout you intend to inspect. Confirm the printed URL; a different worktree may need its own dependencies and server.", prompt: "Use the browser to inspect http://localhost:4321 at desktop and mobile widths. Report whether the catalog is visible, whether content overflows horizontally, and any console errors. Do not change files.", expected: "Inspect the browser evidence and identify which server and checkout were tested.", next: "Watch the native-app demonstration." },
+      { id: "lab5-2", title: "Watch computer use", where: "Facilitator's approved native text editor", detail: "The facilitator asks Copilot to open a harmless prepared text fixture and summarize it without editing. Review the application and permission prompt; no production data or approval bypass.", expected: "You can distinguish browser-based website checks from interaction with native applications.", next: "Continue to delivery." },
     ],
-    catchupCommand: "node workshop/scripts/workshop.mjs catchup lab-04",
-    catchupBranch: "git checkout catchup/lab-04",
-    validateDescription:
-      "Checks copilot-setup-steps.yml and run-tests.yml exist, plus detects either a Track A PR via gh CLI or a Track B local getGamesByCategory implementation.",
   },
   {
-    id: "lab-05",
-    shortLabel: "Lab 5",
-    badge: "Core · 15m",
-    kind: "core",
-    duration: "12m lab + 3m debrief",
-    surface: "Copilot App (Copilot Fusion GA)",
-    title: "Lab 5: Effort & Cost (Copilot Fusion Standard vs High/Max)",
-    objective:
-      "Run the exact same well-specified Tailspin Toys prompt in two clean worktree sessions at Copilot Fusion Standard vs High (or Max) and compare quality, speed, and AI credits.",
-    fallbackNote:
-      "Copilot Fusion is GA (30% paid-plan promo through 31 Dec 2026). If org model policies restrict a Fusion tier, compare two available tiers/models or follow the facilitator's pre-run worktrees.",
-    hasScorecard: true,
+    id: "lab-04", shortLabel: "5 · Deliver", badge: "Final lab", kind: "core",
+    duration: "Cloud, CI and review", surface: "Copilot app + GitHub.com",
+    title: "Deliver with evidence",
+    objective: "Delegate a bounded issue, then review the PR, CI and code review as a human.",
+    fallbackNote: "Without cloud access, use a local worktree and /review while the facilitator shows a prepared PR. Do not present it as your own cloud run.",
     steps: [
-      {
-        id: "lab5-1",
-        title: "Open two clean worktree sessions side by side",
-        detail:
-          "Create Session A set to Copilot Fusion — Standard (Autopilot) and Session B set to Copilot Fusion — High or Max (Autopilot).",
-      },
-      {
-        id: "lab5-2",
-        title: "Paste the identical benchmark prompt into BOTH sessions",
-        detail:
-          "Use the copy button below so both Fusion tiers receive the exact same acceptance criteria and edge cases.",
-        promptLabel: "Identical Benchmark Prompt",
-        prompt:
-          "Add a `getTopRatedGames` helper to `src/lib/games.ts` with these requirements:\n1. Signature: `export async function getTopRatedGames(limit: number, db: DbClient = defaultDb): Promise<GameWithRelations[]>`\n2. Behavior:\n   - Returns games ordered by `starRating` descending, breaking ties by `title` ascending (case-insensitive).\n   - Excludes games whose `starRating` is `null` or `undefined`.\n   - Clamps `limit`: if `limit <= 0`, return an empty array without throwing; if `limit` is not an integer, floor it.\n   - Preserves the existing `GameWithRelations` shape (including `publisher` and `category` relations).\n3. Add focused unit tests in `src/lib/games.test.ts` covering ordering, tie-breaking, null ratings, and `limit <= 0`.\n4. Run `npm run test:unit`, `npm run lint`, and `npm run typecheck:all` and ensure everything passes.",
-      },
-      {
-        id: "lab5-3",
-        title: "Record results in the Fusion Comparison Scorecard below",
-        detail:
-          "Compare first-try pass rate, edge-case coverage, wall-clock duration, and AI credits used. Notice how strong tests + hooks let Standard succeed cleanly on well-specified tasks.",
-      },
+      { id: "lab4-1", title: "Create and delegate the issue", where: "Your workshop repository terminal, then Copilot app", detail: "Create the issue in your own repository, note its number, and start a Cloud session. Replace <number> in the prompt with the returned issue number. If unavailable, use the local fallback in workshop/labs/lab-04-ci-cloud-adaptive-review.md.", command: "gh issue create --title \"Add getGamesByCategory helper and unit tests\" --body-file workshop/exercises/lab-04-issue.md", prompt: "Implement issue #<number>, run the relevant checks, and open a pull request for my review.", expected: "You have the issue and the session or fallback clearly identified.", next: "Review the result rather than assuming completion." },
+      { id: "lab4-2", title: "Review CI and the diff", where: "GitHub.com PR or local fallback", detail: "Inspect the actual diff, tests, CI results and review feedback. A workflow file or unrelated PR is not evidence that this task passed.", expected: "You can explain what passed, what remains unverified, and your decision on the change.", next: "Join the closing automation demonstration." },
     ],
-    catchupCommand: "node workshop/scripts/workshop.mjs catchup lab-05",
-    catchupBranch: "git checkout catchup/lab-05",
-    validateDescription:
-      "Checks whether getTopRatedGames was added to src/lib/games.ts or comparison notes were recorded in the Fusion scorecard.",
   },
   {
-    id: "lab-06",
-    shortLabel: "Lab 6",
-    badge: "Stretch · 17m",
-    kind: "stretch",
-    duration: "14m lab + 3m debrief",
-    surface: "Copilot App — Projects (Preview)",
-    title: "Lab 6 (Stretch): Parallel Orchestration with Copilot Projects",
-    objective:
-      "Use one Copilot Project on tailspin-toys-workshop to decompose 'Community Favorites' into three parallel worktree child sessions (Data, Astro UI, Playwright E2E) managed from a single coordinator.",
-    fallbackNote:
-      "Copilot Projects is in Preview. If disabled in your org, watch the facilitator's live coordinator demo or open two manual worktree sessions to contrast tab-juggling vs Project coordination. In production, the same Project pattern scales across multiple repositories.",
+    id: "closing", shortLabel: "Close", badge: "Demo", kind: "setup",
+    duration: "Next steps", surface: "Facilitator",
+    title: "Extend and automate",
+    objective: "Turn a repeated task into a controlled automation when appropriate.",
     steps: [
-      {
-        id: "lab6-1",
-        title: "Create a Copilot Project linked to tailspin-toys-workshop",
-        detail:
-          "Open Copilot Projects in the GitHub Copilot app and attach your repository so child sessions run in isolated git worktrees.",
-      },
-      {
-        id: "lab6-2",
-        title: "Send the 3-stream goal to the Project coordinator",
-        detail:
-          "Copy the goal below and let the Project decompose Data layer, Astro UI, and Playwright E2E into parallel child sessions.",
-        promptLabel: "Copilot Project Kickoff Goal",
-        prompt:
-          'Deliver a "Community Favorites" experience for Tailspin Toys by coordinating three parallel worktree sessions in this repository:\n\n- Stream 1 (Data layer): Add `getFeaturedFavorites(limit, db)` to `src/lib/games.ts` returning the highest-rated games (minimum starRating >= 4.0) with explicit TypeScript types and unit tests in `src/lib/games.test.ts`.\n- Stream 2 (Astro UI): Create a reusable `src/components/FavoritesBanner.astro` component styled with Tailwind CSS dark-theme slate tokens (`bg-slate-800`, `text-slate-100`, rounded corners, `data-testid="favorites-banner"`, and `data-testid="favorite-game-{id}"` on each card) and render it on `src/pages/index.astro`.\n- Stream 3 (Playwright E2E): Add a focused Playwright test in `e2e-tests/` that verifies `[data-testid="favorites-banner"]` renders on the homepage and passes accessibility checks.\n\nCoordinate dependencies so Stream 2 uses Stream 1\'s helper cleanly, verify each stream with `npm run test:unit`, `npm run lint`, `npm run typecheck:all`, and `npm run build`, and summarize the merged evidence when ready for my review.',
-      },
-      {
-        id: "lab6-3",
-        title: "Monitor child sessions & review consolidated evidence",
-        detail:
-          "Track child status and answer any coordinator prompts from one screen, then verify unit tests, lint, typecheck, and build on the merged result.",
-        commandLabel: "PowerShell (Final Verification)",
-        command: "npm run test:unit; npm run lint; npm run typecheck:all; npm run build",
-      },
-    ],
-    catchupCommand: "node workshop/scripts/workshop.mjs catchup lab-06",
-    catchupBranch: "git checkout catchup/lab-06",
-    validateDescription:
-      "Checks for getFeaturedFavorites in src/lib/games.ts and src/components/FavoritesBanner.astro with data-testid='favorites-banner' (run in integrated worktree).",
-  },
-  {
-    id: "playbook",
-    shortLabel: "Playbook",
-    badge: "Wrap-Up",
-    kind: "playbook",
-    duration: "8m wrap-up",
-    surface: "Your Production Repos",
-    title: "Start Monday Playbook & Official References",
-    objective:
-      "Take four concrete, low-risk habits back to your team on Monday morning — backed by official GitHub Docs and Changelog links.",
-    steps: [
-      {
-        id: "play-1",
-        title: "1. Hand the agent a bigger, verifiable task",
-        detail:
-          "Start with a complete issue that has clear acceptance criteria instead of 20 micro-prompts. Let the agent plan and iterate against automated checks.",
-      },
-      {
-        id: "play-2",
-        title: "2. Audit your CI before scaling autonomy",
-        detail:
-          "Make sure GitHub Actions (or Azure Pipelines) catches the bugs your team actually cares about: unit tests, lint, types, security scans, and E2E checks.",
-      },
-      {
-        id: "play-3",
-        title: "3. Configure environment & harness once per repo",
-        detail:
-          "Commit a lean AGENTS.md, .github/workflows/copilot-setup-steps.yml, .github/hooks/*.json (fail-closed secret guards + postToolUse verification), and enable /sandbox + org Policy hooks.",
-      },
-      {
-        id: "play-4",
-        title: "4. Watch where sessions stall, then automate those steps",
-        detail:
-          "Turn repeated explanations into .github/instructions/, repeated runbooks into .github/skills/, and recurring maintenance into Copilot Automations or GitHub Agentic Workflows.",
-      },
-    ],
-    referenceLinks: [
-      {
-        label: "Copilot Hooks Reference (verified schema & exit codes)",
-        url: "https://docs.github.com/en/copilot/reference/hooks-reference",
-      },
-      {
-        label: "Understanding & Configuring Local Sandboxing",
-        url: "https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/understanding-local-sandboxing",
-      },
-      {
-        label: "GitHub Copilot Fusion (Universe 2026 — GA)",
-        url: "https://github.blog/changelog/2026-10-28-route-and-orchestrate-models-with-github-copilot-fusion/",
-      },
-      {
-        label: "GitHub Agentic Workflows (Universe 2026 — GA)",
-        url: "https://github.blog/changelog/2026-10-28-github-agentic-workflows-generally-available/",
-      },
-      {
-        label: "GitHub Copilot CLI GA (/review & /diff)",
-        url: "https://blog.github.com/changelog/2026-02-25-github-copilot-cli-is-now-generally-available/",
-      },
-      {
-        label: "Full Workshop Sources & Changelog Index (workshop/sources.md)",
-        url: "https://github.blog/changelog/label/copilot/",
-      },
+      { id: "close-1", title: "Watch an automation", where: "Facilitator demonstration", detail: "See a recurring read-only workshop triage task become an automation. Discuss the trigger, permissions, output review and cost controls; compare with hooks and reusable skills.", expected: "You can choose an appropriate mechanism for a repeated task.", next: "Take the decision aid back to your team." },
     ],
   },
 ];
 
-export const VALID_TAB_IDS = new Set(WORKSHOP_TABS.map((t) => t.id));
-export const VALID_LAB_IDS = new Set(
-  WORKSHOP_TABS.filter((t) => t.id !== "playbook").map((t) => t.id),
-);
-export const ALL_STEP_IDS = WORKSHOP_TABS.flatMap((t) =>
-  (t.steps ?? []).map((s) => s.id),
-);
+export const VALID_TAB_IDS = new Set(WORKSHOP_TABS.map((tab) => tab.id));
+export const VALID_LAB_IDS = new Set(WORKSHOP_TABS.filter((tab) => tab.validateDescription).map((tab) => tab.id));
+export const ALL_STEP_IDS = WORKSHOP_TABS.flatMap((tab) => tab.steps.map((step) => step.id));

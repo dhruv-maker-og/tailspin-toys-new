@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import path from "node:path";
 import { CanvasError, createCanvas, joinSession } from "@microsoft/copilot-sdk/extension";
 import manifest from "./extension.json" with { type: "json" };
 import {
@@ -13,11 +14,12 @@ import { createDefaultState, loadState, saveState } from "./state-store.mjs";
 import { runLabValidation } from "./validators.mjs";
 
 const servers = new Map();
-const sseClients = new Set();
+const sseClients = new Map();
 
-function broadcastState(state) {
+function broadcastState(state, cwd) {
   const payload = `data: ${JSON.stringify({ state })}\n\n`;
-  for (const res of sseClients) {
+  for (const [res, clientCwd] of sseClients) {
+    if (clientCwd !== path.resolve(cwd)) continue;
     try {
       res.write(payload);
     } catch {
@@ -87,7 +89,7 @@ async function startServer(getWorkingDir) {
           Connection: "keep-alive",
         });
         res.write(": connected\n\n");
-        sseClients.add(res);
+        sseClients.set(res, path.resolve(getWorkingDir()));
         req.on("close", () => {
           sseClients.delete(res);
         });
@@ -97,7 +99,8 @@ async function startServer(getWorkingDir) {
       if (req.method === "GET" && url.pathname === "/api/bootstrap") {
         sendJson(res, 200, {
           workshop: { meta: WORKSHOP_META, tabs: WORKSHOP_TABS },
-          state: loadState(),
+          state: loadState(getWorkingDir()),
+          workingDirectory: path.resolve(getWorkingDir()),
         });
         return;
       }
@@ -108,34 +111,24 @@ async function startServer(getWorkingDir) {
           sendJson(res, 400, { error: "Invalid tab" });
           return;
         }
-        const next = saveState({ ...loadState(), activeTab: body.tab });
-        broadcastState(next);
+        const cwd = getWorkingDir();
+        const next = saveState({ ...loadState(cwd), activeTab: body.tab }, cwd);
+        broadcastState(next, cwd);
         sendJson(res, 200, next);
         return;
       }
 
       if (req.method === "POST" && url.pathname === "/api/step") {
         const body = await readJsonBody(req);
-        if (typeof body.stepId !== "string" || typeof body.completed !== "boolean") {
+        if (!ALL_STEP_IDS.includes(body.stepId) || typeof body.completed !== "boolean") {
           sendJson(res, 400, { error: "Invalid step payload" });
           return;
         }
-        const current = loadState();
+        const cwd = getWorkingDir();
+        const current = loadState(cwd);
         const completedSteps = { ...current.completedSteps, [body.stepId]: body.completed };
-        const next = saveState({ ...current, completedSteps });
-        broadcastState(next);
-        sendJson(res, 200, next);
-        return;
-      }
-
-      if (req.method === "POST" && url.pathname === "/api/scorecard") {
-        const body = await readJsonBody(req);
-        const current = loadState();
-        const next = saveState({
-          ...current,
-          fusionScorecard: { ...current.fusionScorecard, ...body },
-        });
-        broadcastState(next);
+        const next = saveState({ ...current, completedSteps }, cwd);
+        broadcastState(next, cwd);
         sendJson(res, 200, next);
         return;
       }
@@ -146,20 +139,22 @@ async function startServer(getWorkingDir) {
           sendJson(res, 400, { error: "Invalid labId" });
           return;
         }
-        const current = loadState();
-        const result = runLabValidation(body.labId, getWorkingDir(), current);
+        const cwd = getWorkingDir();
+        const current = loadState(cwd);
+        const result = runLabValidation(body.labId, cwd);
         const next = saveState({
           ...current,
           validations: { ...current.validations, [body.labId]: result },
-        });
-        broadcastState(next);
+        }, cwd);
+        broadcastState(next, cwd);
         sendJson(res, 200, { result, state: next });
         return;
       }
 
       if (req.method === "POST" && url.pathname === "/api/reset") {
-        const next = saveState(createDefaultState());
-        broadcastState(next);
+        const cwd = getWorkingDir();
+        const next = saveState(createDefaultState(), cwd);
+        broadcastState(next, cwd);
         sendJson(res, 200, next);
         return;
       }
@@ -185,8 +180,9 @@ const actionHandlers = {
     if (!VALID_TAB_IDS.has(tab)) {
       throw new CanvasError("invalid_tab", `Unknown workshop tab: ${String(tab)}`);
     }
-    const next = saveState({ ...loadState(), activeTab: tab });
-    broadcastState(next);
+    const cwd = ctx.workingDirectory || process.cwd();
+    const next = saveState({ ...loadState(cwd), activeTab: tab }, cwd);
+    broadcastState(next, cwd);
     return summarizeProgress(next);
   },
 
@@ -196,39 +192,41 @@ const actionHandlers = {
       throw new CanvasError("invalid_lab", `Unknown workshop lab: ${String(labId)}`);
     }
     const cwd = ctx.workingDirectory || process.cwd();
-    const current = loadState();
-    const result = runLabValidation(labId, cwd, current);
+    const current = loadState(cwd);
+    const result = runLabValidation(labId, cwd);
     const next = saveState({
       ...current,
       activeTab: labId,
       validations: { ...current.validations, [labId]: result },
-    });
-    broadcastState(next);
+    }, cwd);
+    broadcastState(next, cwd);
     return result;
   },
 
   toggle_step: async (ctx) => {
     const stepId = ctx.input?.stepId;
     const completed = ctx.input?.completed;
-    if (typeof stepId !== "string" || typeof completed !== "boolean") {
+    if (!ALL_STEP_IDS.includes(stepId) || typeof completed !== "boolean") {
       throw new CanvasError("invalid_step", "stepId (string) and completed (boolean) are required.");
     }
-    const current = loadState();
+    const cwd = ctx.workingDirectory || process.cwd();
+    const current = loadState(cwd);
     const next = saveState({
       ...current,
       completedSteps: { ...current.completedSteps, [stepId]: completed },
-    });
-    broadcastState(next);
+    }, cwd);
+    broadcastState(next, cwd);
     return summarizeProgress(next);
   },
 
-  get_progress: async () => {
-    return summarizeProgress(loadState());
+  get_progress: async (ctx) => {
+    return summarizeProgress(loadState(ctx.workingDirectory || process.cwd()));
   },
 
-  reset_progress: async () => {
-    const next = saveState(createDefaultState());
-    broadcastState(next);
+  reset_progress: async (ctx) => {
+    const cwd = ctx.workingDirectory || process.cwd();
+    const next = saveState(createDefaultState(), cwd);
+    broadcastState(next, cwd);
     return summarizeProgress(next);
   },
 };
@@ -252,11 +250,17 @@ await joinSession({
         open: async (ctx) => {
           const workingDir = ctx.workingDirectory || process.cwd();
           if (ctx.input?.tab && VALID_TAB_IDS.has(ctx.input.tab)) {
-            const next = saveState({ ...loadState(), activeTab: ctx.input.tab });
-            broadcastState(next);
+            const next = saveState({ ...loadState(workingDir), activeTab: ctx.input.tab }, workingDir);
+            broadcastState(next, workingDir);
           }
 
           let entry = servers.get(ctx.instanceId);
+          if (entry && path.resolve(entry.holder.workingDir) !== path.resolve(workingDir)) {
+            entry.server.closeAllConnections();
+            await new Promise((resolve) => entry.server.close(() => resolve()));
+            servers.delete(ctx.instanceId);
+            entry = undefined;
+          }
           if (!entry) {
             const holder = { workingDir };
             const started = await startServer(() => holder.workingDir);
@@ -275,6 +279,7 @@ await joinSession({
           const entry = servers.get(ctx.instanceId);
           if (entry) {
             servers.delete(ctx.instanceId);
+            entry.server.closeAllConnections();
             await new Promise((resolve) => entry.server.close(() => resolve()));
           }
         },

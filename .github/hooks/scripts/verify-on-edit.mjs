@@ -3,14 +3,14 @@
  * postToolUse self-verification hook for GitHub Copilot (CLI, App, and Cloud Agent).
  *
  * After an edit or create tool call touches source or test code under src/ or db/,
- * runs targeted ESLint and Vitest checks and returns any failures as
- * `additionalContext` so the agent fixes them on the same turn.
+ * runs targeted ESLint and Vitest checks and returns their results as
+ * `additionalContext` so the agent can fix failures on the same turn.
  *
  * Contract verified against:
  * https://docs.github.com/en/copilot/reference/hooks-reference
  */
 
-import { existsSync, readdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -81,7 +81,7 @@ export function resolveChecksForFile(filePath, cwd) {
 function runNodeBin(binRelativePath, args, cwd) {
   const binPath = resolve(cwd, binRelativePath);
   if (!existsSync(binPath)) {
-    return { ok: true, output: "" };
+    return { ok: false, output: `Missing ${binRelativePath}; install dependencies in this worktree.` };
   }
 
   const result = spawnSync(process.execPath, [binPath, ...args], {
@@ -91,20 +91,17 @@ function runNodeBin(binRelativePath, args, cwd) {
     env: { ...process.env, ASTRO_TELEMETRY_DISABLED: "1", NO_COLOR: "1" },
   });
 
-  const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`.trim();
+  const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}\n${result.error?.message ?? ""}`.trim();
   return {
     ok: result.status === 0,
-    output: combined,
+    output: combined || (result.status === 0 ? "" : `Process exited with status ${result.status}.`),
   };
 }
 
-export function buildVerificationContext(relPath, failures) {
-  if (!failures.length) {
-    return null;
-  }
-
-  const sections = failures.map((item) => `### ${item.label}\n${item.output}`);
-  const header = `Self-verification hook (postToolUse) found check failures after modifying ${relPath}. Fix these issues before completing your turn:\n\n`;
+export function buildVerificationContext(relPath, checks) {
+  const failed = checks.some((item) => !item.ok);
+  const sections = checks.map((item) => `### ${item.label}: ${item.ok ? "PASS" : "FAIL"}${item.output && !item.ok ? `\n${item.output}` : ""}`);
+  const header = `Self-verification hook (postToolUse) after modifying ${relPath}.${failed ? " Fix the failed checks before completing your turn." : ""}\n\n`;
   const full = `${header}${sections.join("\n\n")}`;
   return full.length > MAX_CONTEXT_CHARS
     ? `${full.slice(0, MAX_CONTEXT_CHARS)}\n\n...(truncated to fit hook additionalContext budget)`
@@ -140,32 +137,33 @@ async function main() {
     return;
   }
 
-  const failures = [];
+  const checks = [];
 
   if (runLint) {
     const lint = runNodeBin("node_modules/eslint/bin/eslint.js", [relPath], cwd);
-    if (!lint.ok) {
-      failures.push({ label: `ESLint (${relPath})`, output: lint.output || "ESLint failed with non-zero exit." });
-    }
+    checks.push({ label: `ESLint (${relPath})`, ...lint });
   }
 
   if (testTargets.length > 0) {
     const vitest = runNodeBin("node_modules/vitest/vitest.mjs", ["run", ...testTargets, "--reporter=dot"], cwd);
-    if (!vitest.ok) {
-      failures.push({
-        label: `Vitest (${testTargets.join(", ")})`,
-        output: vitest.output || "Vitest failed with non-zero exit.",
-      });
-    }
+    checks.push({ label: `Vitest (${testTargets.join(", ")})`, ...vitest });
   }
 
-  const additionalContext = buildVerificationContext(relPath, failures);
-  process.stdout.write(`${JSON.stringify(additionalContext ? { additionalContext } : {})}\n`);
+  const logDir = resolve(cwd, ".workshop");
+  mkdirSync(logDir, { recursive: true });
+  appendFileSync(join(logDir, "verify-on-edit.jsonl"), `${JSON.stringify({
+    timestamp: new Date().toISOString(),
+    sessionId: payload.sessionId ?? payload.session_id ?? null,
+    toolName: payload.toolName ?? payload.tool_name ?? null,
+    path: relPath,
+    checks: checks.map(({ label, ok }) => ({ label, status: ok ? "PASS" : "FAIL" })),
+  })}\n`);
+  process.stdout.write(`${JSON.stringify({ additionalContext: buildVerificationContext(relPath, checks) })}\n`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(() => {
-    // postToolUse is fail-open; return empty JSON on unexpected errors.
-    process.stdout.write("{}\n");
+  main().catch((error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stdout.write(`${JSON.stringify({ additionalContext: `Self-verification hook (postToolUse) could not complete: ${message}. Do not assume checks passed; run them independently.` })}\n`);
   });
 }

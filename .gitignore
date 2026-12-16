@@ -21,6 +21,7 @@ db/catalog.json
 .env.production
 
 # logs
+/.workshop/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

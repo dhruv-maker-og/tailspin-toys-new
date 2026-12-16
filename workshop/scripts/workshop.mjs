@@ -112,7 +112,7 @@ function resetWorkshop() {
               type: "command",
               matcher: "edit|create",
               command: "node .github/hooks/scripts/verify-on-edit.mjs",
-              timeoutSec: 60,
+              timeoutSec: 110,
             },
           ],
         },

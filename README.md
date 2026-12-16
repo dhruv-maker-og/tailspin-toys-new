@@ -93,21 +93,17 @@ npm run typecheck:all    # both of the above
 
 ## GitHub Copilot Workshop
 
-This repository includes a 90–120 minute customer-facing hands-on workshop: **"From Human-in-the-Loop to Verified, Agent-Driven Outcomes"**.
+This repository includes a 120-minute customer-facing hands-on workshop: **"From Human-in-the-Loop to Verified, Agent-Driven Outcomes"**.
 
-- **Agenda & 6-Practice Mapping:** [`workshop/agenda.md`](workshop/agenda.md)
+- **Agenda:** [`workshop/agenda.md`](workshop/agenda.md)
 - **Customer Prerequisites:** [`workshop/prereq-checklist.md`](workshop/prereq-checklist.md)
-- **Hands-On Labs (Labs 1–6):** [`workshop/labs/`](workshop/labs/)
+- **Participant Guide and Canvas Fallback:** [`workshop/participant-guide.md`](workshop/participant-guide.md)
+- **Hands-On Labs:** [`workshop/labs/`](workshop/labs/)
 - **Facilitator Notes & Demo Fallbacks:** [`workshop/facilitator-notes.md`](workshop/facilitator-notes.md)
 - **Official GitHub Sources:** [`workshop/sources.md`](workshop/sources.md)
-- **Interactive Copilot App Canvas:** `.github/extensions/workshop-guide/` — once trusted in the GitHub Copilot app, ask Copilot to *"Open the Workshop Guide canvas"* for step-by-step lab tracking, template repo onboarding, copyable prompts/commands, and live "Validate it worked" checks.
-- **Verified Copilot Hooks:** `.github/hooks/guard-secrets.json` (`preToolUse`, active) and `.github/hooks/verify-on-edit.json` (`postToolUse`, enabled in Lab 3).
-- **Workshop Helper CLI & Catch-Up:**
-  ```powershell
-  node workshop/scripts/workshop.mjs seed-lab1   # or seed-lab2, seed-lab3
-  node workshop/scripts/workshop.mjs catchup lab-03
-  pwsh ./workshop/scripts/publish-catchup-branches.ps1  # optional: create catchup/lab-01..06 git branches
-  ```
+- **Interactive Copilot App Canvas:** `.github/extensions/workshop-guide/` — ask the trusted Copilot app to *"Open the Workshop Guide canvas"* for guided steps, workspace-scoped progress, and explicit local checks. Check the displayed workspace path; checkboxes are participant confirmations, not verification.
+- **Workshop Hooks:** `.github/hooks/guard-secrets.json` (`preToolUse`, active example) and `.github/hooks/verify-on-edit.json` (`postToolUse`, enabled in the merged guard-and-verify lab). These are not comprehensive secret protection.
+- **Workshop Helper CLI:** `seed-lab2` creates a dummy `.env` and `seed-lab3` creates the failing test; both refuse to overwrite existing files. Run each in the intended worktree. Legacy catch-up and reset commands can overwrite or delete files; inspect them before use.
 
 ## License 
 

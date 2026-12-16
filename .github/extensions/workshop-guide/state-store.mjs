@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { VALID_TAB_IDS } from "./labs-data.mjs";
@@ -10,8 +11,10 @@ export function getArtifactsDir() {
   return path.join(copilotHome, "extensions", EXTENSION_NAME, "artifacts");
 }
 
-export function getProgressFilePath() {
-  return path.join(getArtifactsDir(), "progress.json");
+export function getProgressFilePath(cwd = process.cwd()) {
+  const workspace = path.resolve(cwd);
+  const id = createHash("sha256").update(workspace).digest("hex");
+  return path.join(getArtifactsDir(), `progress-${id}.json`);
 }
 
 export function createDefaultState() {
@@ -20,23 +23,12 @@ export function createDefaultState() {
     activeTab: "onboarding",
     completedSteps: {},
     validations: {},
-    fusionScorecard: {
-      standardPassed: "",
-      standardEdges: "",
-      standardTime: "",
-      standardCredits: "",
-      highPassed: "",
-      highEdges: "",
-      highTime: "",
-      highCredits: "",
-      notes: "",
-    },
     updatedAt: new Date().toISOString(),
   };
 }
 
-export function loadState() {
-  const filePath = getProgressFilePath();
+export function loadState(cwd = process.cwd()) {
+  const filePath = getProgressFilePath(cwd);
   try {
     const raw = readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw);
@@ -53,22 +45,17 @@ export function loadState() {
         parsed?.validations && typeof parsed.validations === "object"
           ? parsed.validations
           : {},
-      fusionScorecard: {
-        ...base.fusionScorecard,
-        ...(parsed?.fusionScorecard && typeof parsed.fusionScorecard === "object"
-          ? parsed.fusionScorecard
-          : {}),
-      },
     };
-  } catch {
-    return createDefaultState();
+  } catch (error) {
+    if (error?.code === "ENOENT") return createDefaultState();
+    throw new Error(`Cannot read workshop progress at ${filePath}. Move the file aside and reopen the canvas.`, { cause: error });
   }
 }
 
-export function saveState(state) {
+export function saveState(state, cwd = process.cwd()) {
   const dir = getArtifactsDir();
   mkdirSync(dir, { recursive: true });
-  const filePath = getProgressFilePath();
+  const filePath = getProgressFilePath(cwd);
   const next = {
     ...state,
     updatedAt: new Date().toISOString(),

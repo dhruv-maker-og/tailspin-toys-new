@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -78,6 +79,36 @@ describe("workshop-guide canvas extension", () => {
     expect((reloaded.completedSteps as Record<string, boolean>)["setup-1"]).toBe(true);
   });
 
+  it("isolates progress between worktrees and reports corrupted state", () => {
+    tempDir = mkdtempSync(path.join(os.tmpdir(), "workshop-guide-test-"));
+    process.env.COPILOT_HOME = tempDir;
+    const first = path.join(tempDir, "first");
+    const second = path.join(tempDir, "second");
+    const progress = createDefaultState();
+    progress.activeTab = "lab-02";
+    saveState(progress, first);
+    expect(loadState(first).activeTab).toBe("lab-02");
+    expect(loadState(second).activeTab).toBe("onboarding");
+    writeFileSync(getProgressFilePath(first), "{");
+    expect(() => loadState(first)).toThrow();
+  });
+
+  it("refuses to overwrite an existing env fixture", () => {
+    tempDir = mkdtempSync(path.join(os.tmpdir(), "workshop-seed-test-"));
+    const scripts = path.join(tempDir, "workshop", "scripts");
+    mkdirSync(scripts, { recursive: true });
+    const script = path.join(scripts, "workshop.mjs");
+    copyFileSync(path.join(REPO_ROOT, "workshop", "scripts", "workshop.mjs"), script);
+    const envPath = path.join(tempDir, ".env");
+    writeFileSync(envPath, "existing content");
+    const before = statSync(envPath);
+    const result = spawnSync(process.execPath, [script, "seed-lab2"], { encoding: "utf8" });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("Refusing to overwrite");
+    expect(statSync(envPath).size).toBe(before.size);
+    expect(statSync(envPath).mtimeMs).toBe(before.mtimeMs);
+  });
+
   it("resolves node binary when hosted inside a non-node executable", () => {
     expect(resolveNodeBinary("C:\\Program Files\\nodejs\\node.exe")).toBe(
       "C:\\Program Files\\nodejs\\node.exe",
@@ -87,14 +118,43 @@ describe("workshop-guide canvas extension", () => {
     expect(resolveNodeBinary("/usr/local/bin/copilot")).toBe("node");
   });
 
-  it("validates onboarding, lab-01, and lab-02 checks against the repository", () => {
-    const lab1 = runLabValidation("lab-01", REPO_ROOT, createDefaultState());
-    expect(lab1.passed).toBe(true);
+  it("distinguishes direct hook checks from a missing fixture", () => {
+    const lab2 = runLabValidation("lab-02", REPO_ROOT);
+    expect(lab2.checks.find((c) => c.label === "Direct hook script check denies .env")?.passed).toBe(true);
+    expect(lab2.checks.find((c) => c.label === "Allows reading .env.example")?.passed).toBe(true);
+  });
 
-    const lab2 = runLabValidation("lab-02", REPO_ROOT, createDefaultState());
-    expect(lab2.passed).toBe(true);
-    expect(lab2.checks.every((c) => c.passed)).toBe(true);
-    expect(lab2.checks[1]?.detail).toContain("guard-secrets preToolUse hook");
+  it("only confirms the fixture in the workspace where it is present and ignored", () => {
+    tempDir = mkdtempSync(path.join(os.tmpdir(), "workshop-fixture-test-"));
+    expect(spawnSync("git", ["init", "--quiet", tempDir]).status).toBe(0);
+    writeFileSync(path.join(tempDir, ".gitignore"), ".env\n");
+    const hooks = path.join(tempDir, ".github", "hooks");
+    mkdirSync(path.join(hooks, "scripts"), { recursive: true });
+    copyFileSync(path.join(REPO_ROOT, ".github", "hooks", "guard-secrets.json"), path.join(hooks, "guard-secrets.json"));
+    copyFileSync(path.join(REPO_ROOT, ".github", "hooks", "scripts", "guard-secrets.mjs"), path.join(hooks, "scripts", "guard-secrets.mjs"));
+    const missing = runLabValidation("lab-02", tempDir);
+    expect(missing.checks[0]?.passed).toBe(false);
+    writeFileSync(path.join(tempDir, ".env"), "dummy");
+    const present = runLabValidation("lab-02", tempDir);
+    expect(present.checks[0]?.passed).toBe(true);
+    expect(present.checks[0]?.detail).toContain("contents were not read");
+  });
+
+  it("keeps the manifest in sync with guided navigation and validation", () => {
+    const manifest = JSON.parse(readFileSync(path.join(EXT_DIR, "extension.json"), "utf8"));
+    const canvas = manifest.canvases[0];
+    expect(canvas.inputSchema.properties.tab.enum).toEqual(
+      expect.arrayContaining(WORKSHOP_TABS.map((tab) => tab.id)),
+    );
+    expect(canvas.actions.find((action: { name: string }) => action.name === "validate_lab")
+      .inputSchema.properties.labId.enum).toEqual(["onboarding", "lab-02"]);
+    for (const tab of WORKSHOP_TABS) {
+      for (const step of tab.steps) {
+        expect(step.where).toBeTruthy();
+        expect(step.expected).toBeTruthy();
+        expect(step.next).toBeTruthy();
+      }
+    }
   });
 
   it("renders Microsoft + GitHub Copilot branding and Copilot app theme tokens", () => {
@@ -103,7 +163,7 @@ describe("workshop-guide canvas extension", () => {
     expect(html).toContain("GitHub Copilot");
     expect(html).toContain("--background-color-default");
     expect(html).toContain("--status-bar-color");
-    expect(WORKSHOP_TABS.length).toBe(8);
-    expect(ALL_STEP_IDS.length).toBeGreaterThan(20);
+    expect(WORKSHOP_TABS.length).toBe(7);
+    expect(new Set(ALL_STEP_IDS).size).toBe(ALL_STEP_IDS.length);
   });
 });

@@ -98,5 +98,6 @@ The application lives at the repository root:
 - `src/styles/`: CSS and Tailwind configuration
 - `src/types/`: TypeScript interfaces (Game, Publisher, Category)
 - `e2e-tests/`: Playwright E2E tests (home, games, accessibility)
+- `workshop/`: agenda, participant and facilitator guides, labs, and exercises; `.github/extensions/workshop-guide/` contains the workspace-aware guided canvas
 - `drizzle.config.ts`, `vitest.config.ts`, `astro.config.mjs`, `playwright.config.ts`: tooling config
 - `README.md`: Project documentation

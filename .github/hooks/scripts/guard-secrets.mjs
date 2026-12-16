@@ -31,6 +31,10 @@ const SENSITIVE_SHELL_PATTERNS = [
     label: "reading a secret file from shell",
   },
   {
+    pattern: /\b(readalltext|readalllines|readallbytes|readlines|openread|readfile|readfilesync|read_text|read_bytes|open|createreadstream)\s*\([^;\n]*(\.env(\.[a-z0-9_-]+)?\b|\.ssh[/\\]|id_rsa|id_ed25519|\.(pem|key|pfx|p12)\b)/i,
+    label: "reading a secret file from shell",
+  },
+  {
     pattern: /\b(get-childitem|gci|dir|ls)\s+env:/i,
     label: "dumping all environment variables",
   },

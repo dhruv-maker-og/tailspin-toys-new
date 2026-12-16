@@ -102,7 +102,7 @@ This repository includes a 120-minute customer-facing hands-on workshop: **"From
 - **Facilitator Notes & Demo Fallbacks:** [`workshop/facilitator-notes.md`](workshop/facilitator-notes.md)
 - **Official GitHub Sources:** [`workshop/sources.md`](workshop/sources.md)
 - **Interactive Copilot App Canvas:** `.github/extensions/workshop-guide/` — ask the trusted Copilot app to *"Open the Workshop Guide canvas"* for guided steps, workspace-scoped progress, and explicit local checks. Check the displayed workspace path; checkboxes are participant confirmations, not verification.
-- **Workshop Hooks:** `.github/hooks/guard-secrets.json` (`preToolUse`, active example) and `.github/hooks/verify-on-edit.json` (`postToolUse`, enabled in the merged guard-and-verify lab). These are not comprehensive secret protection.
+- **Workshop Hooks:** `.github/hooks/guard-secrets.json` (`preToolUse`, active example) and `.github/hooks/verify-on-edit.json` (`postToolUse`, enabled in Lab 2). The verification hook sends check results to the agent and writes local status records to ignored `.workshop/verify-on-edit.jsonl`; it matches `edit`/`create` on eligible files, not shell edits. These hooks are not comprehensive secret protection or tamper-proof audit logs.
 - **Workshop Helper CLI:** `seed-lab2` creates a dummy `.env` and `seed-lab3` creates the failing test; both refuse to overwrite existing files. Run each in the intended worktree. Legacy catch-up and reset commands can overwrite or delete files; inspect them before use.
 
 ## License 

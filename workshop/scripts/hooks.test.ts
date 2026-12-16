@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
 import {
     buildVerificationContext,
     resolveChecksForFile,
@@ -99,23 +100,53 @@ describe('verify-on-edit postToolUse hook', () => {
 
     it('formats failures into additionalContext for same-turn self-correction', () => {
         const ctx = buildVerificationContext('src/lib/ratings.ts', [
-            { label: 'ESLint (src/lib/ratings.ts)', output: 'no-unused-vars' },
+            { label: 'ESLint (src/lib/ratings.ts)', ok: false, output: 'no-unused-vars' },
         ]);
         expect(ctx).toContain('Self-verification hook (postToolUse)');
+        expect(ctx).toContain('FAIL');
         expect(ctx).toContain('no-unused-vars');
-        expect(buildVerificationContext('src/lib/ratings.ts', [])).toBeNull();
     });
 
-    it(
-        'returns empty JSON when a valid source file passes lint and unit tests',
-        () => {
+    it.each([0, 1])('records actual check outcomes when Vitest exits %i', (exitCode: number) => {
+        const cwd = mkdtempSync(resolve(tmpdir(), 'workshop-hook-'));
+        try {
+            for (const [path, content] of [
+                ['src/lib/ratings.ts', ''],
+                ['src/lib/ratings-summary.test.ts', ''],
+                ['node_modules/eslint/bin/eslint.js', 'process.exit(0);'],
+                ['node_modules/vitest/vitest.mjs', `process.exit(${exitCode});`],
+            ]) {
+                const target = resolve(cwd, path);
+                mkdirSync(dirname(target), { recursive: true });
+                writeFileSync(target, content);
+            }
             const result = runVerifyHook({
                 toolName: 'edit',
                 toolArgs: { path: 'src/lib/ratings.ts' },
-                cwd: REPO_ROOT,
+                sessionId: 'test-session',
+                cwd,
             });
-            expect(result).toEqual({});
-        },
-        60_000,
-    );
+            expect(result.additionalContext).toContain('ESLint (src/lib/ratings.ts): PASS');
+            expect(result.additionalContext).toContain(`Vitest (src/lib/ratings-summary.test.ts): ${exitCode === 0 ? 'PASS' : 'FAIL'}`);
+            const log = JSON.parse(readFileSync(resolve(cwd, '.workshop/verify-on-edit.jsonl'), 'utf8')) as {
+                sessionId: string;
+                checks: { status: string }[];
+            };
+            expect(log.sessionId).toBe('test-session');
+            expect(log.checks.map((check) => check.status)).toEqual(['PASS', exitCode === 0 ? 'PASS' : 'FAIL']);
+        } finally {
+            rmSync(cwd, { recursive: true, force: true });
+        }
+    });
+
+    it('reports missing dependencies as failures instead of passes', () => {
+        const cwd = mkdtempSync(resolve(tmpdir(), 'workshop-hook-'));
+        try {
+            const result = runVerifyHook({ toolName: 'edit', toolArgs: { path: 'src/lib/ratings.ts' }, cwd });
+            expect(result.additionalContext).toContain('Missing node_modules/eslint/bin/eslint.js');
+            expect(result.additionalContext).toContain('FAIL');
+        } finally {
+            rmSync(cwd, { recursive: true, force: true });
+        }
+    });
 });

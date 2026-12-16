@@ -59,6 +59,7 @@ describe('guard-secrets preToolUse hook', () => {
         ['edit', { path: 'certs/server.pem' }],
         ['grep', { pattern: 'API_KEY', paths: 'secrets.json' }],
         ['powershell', { command: 'Get-Content .env' }],
+        ['powershell', { command: "[System.IO.File]::ReadAllText((Join-Path (Get-Location) '.env'))" }],
         ['powershell', { command: 'Get-ChildItem Env:' }],
         ['bash', { command: 'cat ~/.ssh/id_ed25519' }],
         ['bash', { command: 'echo $GITHUB_TOKEN' }],
